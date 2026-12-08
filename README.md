@@ -23,13 +23,15 @@ make test-ci
 ```
 
 La salida es `dist/release/l4d2-hibernation-manager-linux.zip`. GitHub Actions
-compila y valida el mismo ZIP para Linux x86 y lo deja como artefacto del run.
+compila y valida ese ZIP para Linux x86. Cada push a `develop` publica el
+artefacto de la misma ejecución en
+[Develop](https://github.com/AoC-Gamers/L4D2-Hibernation-Manager/releases/tag/channel/develop).
 El runner se selecciona con `L4D2_EXT_LINUX_RUNNER`.
 
 ## Uso en un servidor de pruebas
 
-Extrae el árbol `addons/` en `left4dead2/` y carga la extensión con
-`sm exts load l4d2_hibernation`. Usa `l4d2_hibernation_block 1`
+Extrae el árbol `addons/` en `left4dead2/`. SourceMod carga la extensión al
+iniciar mediante el archivo `.autoload` del ZIP. Usa `l4d2_hibernation_block 1`
 para impedir nuevas entradas en hibernación y `0` para permitir la evaluación
 normal. Consulta la [API y el orden del flujo](docs/api/README.md).
 

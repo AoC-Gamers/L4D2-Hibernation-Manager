@@ -6,6 +6,7 @@
     "CHANGELOG.md",
     "LICENSE",
     "NOTICE.md",
+    "addons/sourcemod/extensions/l4d2_hibernation.autoload",
     "addons/sourcemod/gamedata/l4d2_hibernation.games.txt",
     "addons/sourcemod/scripting/include/l4d2_hibernation.inc"
   ]

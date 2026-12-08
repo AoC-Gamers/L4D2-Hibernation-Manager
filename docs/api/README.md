@@ -2,7 +2,8 @@
 
 Incluye `<l4d2_hibernation>` en el plugin. Para dependencias opcionales, la
 biblioteca es `l4d2_hibernation`. Sus natives están disponibles al registrarse
-la biblioteca. La extensión se carga manualmente durante el prototipo.
+la biblioteca. El ZIP incluye el archivo `.autoload` para cargar la extensión
+al iniciar SourceMod.
 
 | Interfaz | Comportamiento |
 | --- | --- |

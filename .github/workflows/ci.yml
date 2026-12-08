@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: hibernation-manager-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/develop' }}
 
 jobs:
   runner:
@@ -72,3 +72,21 @@ jobs:
           path: dist/release/l4d2-hibernation-manager-linux.zip
           if-no-files-found: error
           archive: false
+
+  publish-develop:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: build-linux
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v8
+        with:
+          name: l4d2-hibernation-manager-linux.zip
+          skip-decompress: true
+          path: dist/release
+      - name: Publicar ZIP validado en Develop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/publish-develop.sh
