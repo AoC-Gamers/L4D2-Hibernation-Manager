@@ -1,5 +1,5 @@
 {
-  "archive": "l4d2-hibernation-control-local-linux.zip",
+  "archive": "l4d2-hibernation-manager-linux.zip",
   "extension": "addons/sourcemod/extensions/l4d2_hibernation.ext.2.l4d2.so",
   "files": [
     "README.md",

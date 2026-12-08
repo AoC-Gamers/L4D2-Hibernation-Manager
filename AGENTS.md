@@ -1,4 +1,4 @@
-# L4D2 Hibernation Control
+# L4D2 Hibernation Manager
 
 Usa el Makefile raíz para dependencias, compilación, pruebas y empaquetado.
 La extensión tiene una API pública SourcePawn en addons/sourcemod/scripting/include.

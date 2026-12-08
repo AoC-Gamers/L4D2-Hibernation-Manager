@@ -20,7 +20,7 @@ forward void L4D2_OnHibernationExit_Post();
 
 public Extension __ext_l4d2_hibernation =
 {
-    name = "L4D2 Hibernation Control",
+    name = "L4D2 Hibernation Manager",
     file = "l4d2_hibernation.ext.2.l4d2",
     autoload = 0,
 #if defined REQUIRE_EXTENSIONS

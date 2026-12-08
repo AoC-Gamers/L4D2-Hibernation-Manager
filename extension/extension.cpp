@@ -84,7 +84,7 @@ public:
         IVEngineServer* engineServer = nullptr;
         GET_V_IFACE_CURRENT(GetEngineFactory, engineServer, IVEngineServer, INTERFACEVERSION_VENGINESERVER);
         if (!engineServer->IsDedicatedServer()) {
-            std::snprintf(error, maxlen, "L4D2 Hibernation Control requires a dedicated server");
+            std::snprintf(error, maxlen, "L4D2 Hibernation Manager requires a dedicated server");
             return false;
         }
         return true;

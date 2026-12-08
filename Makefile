@@ -9,7 +9,8 @@ MMS = $(DEPS_DIR)/mmsource-1.12
 HL2 = $(DEPS_DIR)/hl2sdk-l4d2
 SAFETYHOOK = $(SM)/public/safetyhook
 PYTHON ?= python3
-SPCOMP ?= spcomp
+SMX_DEPS_DIR ?= $(CURDIR)/.deps/smx
+SPCOMP ?= $(SMX_DEPS_DIR)/spcomp64
 
 TARGET = $(BUILD_DIR)/l4d2_hibernation.ext.2.l4d2.so
 PLATFORM_FLAGS = -m32 -fPIC -fvisibility=hidden -fno-strict-aliasing -msse2
@@ -26,19 +27,23 @@ SAFETY_SOURCES = allocator easy inline_hook mid_hook utility vmt_hook os.linux
 SAFETY_OBJECTS = $(addprefix $(BUILD_DIR)/safetyhook/,$(addsuffix .o,$(SAFETY_SOURCES))) $(BUILD_DIR)/safetyhook/Zydis.o
 OBJECTS = $(BUILD_DIR)/extension.o $(BUILD_DIR)/smsdk_ext.o $(BUILD_DIR)/convar.o $(SAFETY_OBJECTS)
 
-.PHONY: help deps-exts-linux build-exts-linux package-exts-linux release-linux validate-artifact-linux test-native test-api
+.PHONY: help deps-exts-linux deps-smx build-exts-linux package-exts-linux release-linux validate-artifact-linux test-ci test-native test-api check-ci
 
 help:
 	@printf '%s\n' \
 	  'make deps-exts-linux          Descargar SDK fijados en el proyecto' \
+	  'make deps-smx                 Preparar el compilador SourcePawn' \
 	  'make build-exts-linux         Compilar la extensión Linux x86' \
 	  'make package-exts-linux       Preparar el árbol de instalación' \
 	  'make release-linux            Generar el ZIP local' \
 	  'make validate-artifact-linux  Comprobar el contenido y ELF del ZIP' \
-	  'make test-native test-api     Probar transiciones y compilar un consumidor SourcePawn'
+	  'make test-ci                  Probar transiciones y compilar un consumidor SourcePawn'
 
 deps-exts-linux:
 	bash scripts/deps/fetch-linux.sh "$(DEPS_DIR)"
+
+deps-smx:
+	$(PYTHON) scripts/deps/fetch-sourcepawn.py "$(SMX_DEPS_DIR)"
 
 build-exts-linux: $(TARGET)
 
@@ -81,6 +86,8 @@ release-linux: package-exts-linux
 validate-artifact-linux:
 	$(PYTHON) scripts/package/package.py validate "$(TARGET)" "$(DIST_DIR)"
 
+test-ci: test-native test-api
+
 test-native:
 	@mkdir -p .build/tests
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iextension tests/native/transition.cpp -o .build/tests/transition
@@ -90,3 +97,6 @@ test-api:
 	@mkdir -p .build/tests
 	"$(SPCOMP)" -E "-i$(SM)/plugins/include" -iaddons/sourcemod/scripting/include \
 	  tests/sourcepawn/api.sp -o.build/tests/api.smx
+
+check-ci:
+	actionlint .github/workflows/ci.yml

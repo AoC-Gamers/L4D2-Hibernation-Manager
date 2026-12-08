@@ -1,0 +1,74 @@
+name: L4D2 Hibernation Manager CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hibernation-manager-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runner:
+    runs-on: ubuntu-24.04
+    outputs:
+      linux: ${{ steps.linux.outputs.label }}
+    steps:
+      - name: Resolver runner Linux
+        id: linux
+        env:
+          L4D2_EXT_LINUX_RUNNER: ${{ vars.L4D2_EXT_LINUX_RUNNER }}
+        run: |
+          if [[ -z "$L4D2_EXT_LINUX_RUNNER" ]]; then
+            echo '::error::Configura L4D2_EXT_LINUX_RUNNER para este repositorio.'
+            exit 1
+          fi
+          if [[ ! "$L4D2_EXT_LINUX_RUNNER" =~ ^[[:alnum:]_.-]+$ ]]; then
+            echo '::error::L4D2_EXT_LINUX_RUNNER debe contener una sola etiqueta.'
+            exit 1
+          fi
+          printf 'label=%s\n' "$L4D2_EXT_LINUX_RUNNER" >> "$GITHUB_OUTPUT"
+
+  test-policy:
+    needs: runner
+    runs-on: ${{ needs.runner.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Probar la política de hibernación
+        run: make test-native
+
+  build-linux:
+    needs: [runner, test-policy]
+    runs-on: ${{ needs.runner.outputs.linux }}
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Preparar toolchain x86
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends gcc-multilib g++-multilib clang
+      - name: Obtener dependencias fijadas
+        run: make deps-exts-linux deps-smx
+      - name: Compilar la extensión y un consumidor SourcePawn
+        run: make -j2 build-exts-linux test-api
+      - name: Empaquetar y comprobar el ZIP
+        run: make release-linux validate-artifact-linux
+      - name: Guardar ZIP validado
+        uses: actions/upload-artifact@v7
+        with:
+          name: l4d2-hibernation-manager-linux
+          path: dist/release/l4d2-hibernation-manager-linux.zip
+          if-no-files-found: error
+          archive: false

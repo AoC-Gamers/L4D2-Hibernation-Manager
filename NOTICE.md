@@ -1,6 +1,6 @@
 # Licencias y atribuciones
 
-El código de L4D2 Hibernation Control se distribuye bajo GPLv3. Consulta LICENSE.
+El código de L4D2 Hibernation Manager se distribuye bajo GPLv3. Consulta LICENSE.
 
 ## SourceMod SDK (AlliedModders)
 

@@ -1,6 +1,6 @@
 #pragma once
 
-#define SMEXT_CONF_NAME "L4D2 Hibernation Control"
+#define SMEXT_CONF_NAME "L4D2 Hibernation Manager"
 #define SMEXT_CONF_DESCRIPTION "Coordinates dedicated server hibernation with SourceMod plugins"
 #define SMEXT_CONF_VERSION "0.1.0"
 #define SMEXT_CONF_AUTHOR "AoC-Gamers"

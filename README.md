@@ -1,4 +1,4 @@
-# L4D2 Hibernation Control
+# L4D2 Hibernation Manager
 
 Extensión de SourceMod que permite aplazar la entrada en hibernación de un
 servidor dedicado de Left 4 Dead 2 y avisa a los plugins antes y después del
@@ -16,13 +16,15 @@ La ruta de dependencias predeterminada es `.deps/exts-linux/`. Usa
 
 ```sh
 make deps-exts-linux
+make deps-smx
 make release-linux
 make validate-artifact-linux
-make test-native
-make test-api SPCOMP=/ruta/al/spcomp
+make test-ci
 ```
 
-La salida es `dist/release/l4d2-hibernation-control-local-linux.zip`.
+La salida es `dist/release/l4d2-hibernation-manager-linux.zip`. GitHub Actions
+compila y valida el mismo ZIP para Linux x86 y lo deja como artefacto del run.
+El runner se selecciona con `L4D2_EXT_LINUX_RUNNER`.
 
 ## Uso en un servidor de pruebas
 
