@@ -3,19 +3,40 @@
 #endif
 #define _l4d2_hibernation_included
 
-/** Returns the current hibernation state of the dedicated server. */
+#define L4D2_HIBERNATION_LIBRARY "l4d2_hibernation"
+
+/**
+ * Reads the dedicated server's current hibernation state.
+ *
+ * @return True if the server is hibernating, false if it is awake.
+ */
 native bool L4D2_Hibernation_IsHibernating();
 
-/** Reports a manual block or an active delay after a plugin veto. */
+/**
+ * Checks whether new attempts to enter hibernation are currently blocked.
+ *
+ * @return True while the manual block or the delay after a plugin veto is active.
+ */
 native bool L4D2_Hibernation_IsBlocked();
 
-/** Runs before entering hibernation. Return Plugin_Handled to defer this attempt. */
+/**
+ * Called before the engine enters hibernation, while it can still run plugin work.
+ * An active manual block or veto delay skips this forward.
+ *
+ * @return Plugin_Continue or Plugin_Changed to allow this attempt.
+ *         Plugin_Handled or Plugin_Stop to defer it.
+ */
 forward Action L4D2_OnHibernationEnter_Pre();
 
-/** Runs after the engine has entered hibernation. */
+/**
+ * Called after the engine has entered hibernation and finished its cleanup.
+ */
 forward void L4D2_OnHibernationEnter_Post();
 
-/** Runs after the engine has left hibernation, during connection handling in some cases. */
+/**
+ * Called after the engine has left hibernation. A client that prompted the
+ * wakeup may still be connecting.
+ */
 forward void L4D2_OnHibernationExit_Post();
 
 public Extension __ext_l4d2_hibernation =

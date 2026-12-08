@@ -2,6 +2,14 @@
 {
     "left4dead2"
     {
+        "Offsets"
+        {
+            "CGameServer::HibernationBotDisconnect"
+            {
+                "linux" "147"
+            }
+        }
+
         "Signatures"
         {
             "build_number"
@@ -23,6 +31,11 @@
             {
                 "library"  "engine"
                 "linux"    "@_ZN11CGameServer14SetHibernatingEb"
+            }
+            "CBaseClient::IsHLTV"
+            {
+                "library"  "engine"
+                "linux"    "@_ZNK11CBaseClient6IsHLTVEv"
             }
         }
     }

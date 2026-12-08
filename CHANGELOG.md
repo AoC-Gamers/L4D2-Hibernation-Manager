@@ -9,7 +9,9 @@
 - Compilación y ZIP local para Linux x86 con el perfil inicial del motor 10097.
 - CI de Linux con prueba de transiciones, compilación de la API pública y validación del ZIP.
 - Paquete Linux x86 en el canal Develop con carga automática en SourceMod.
+- Protección opcional del cliente maestro de SourceTV durante la hibernación, controlada por `l4d2_hibernation_preserve_sourcetv`.
 
 ### Corregido
 
 - La ConVar de bloqueo se registra en cada carga y vuelve a su valor predeterminado al recargar la extensión.
+- Conserva el slot HLTV registrado en versiones compatibles de SourceMod cuando la protección de SourceTV mantiene el bot en el motor.

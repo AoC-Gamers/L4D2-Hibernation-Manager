@@ -3,7 +3,10 @@
 #include <tier1/convar.h>
 #include <safetyhook.hpp>
 
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
+#include <dlfcn.h>
 #include <utility>
 
 #include "transition.h"
@@ -17,13 +20,23 @@ constexpr int SupportedBuild = 10097;
 using BuildNumber = int (*)();
 using ReadHibernation = bool (*)(const void*);
 using SetHibernation = void (*)(void*, bool);
+using CheckSourceTV = bool (*)(const void*);
 
 ConVar adminBlock("l4d2_hibernation_block", "0", FCVAR_NONE,
                   "Keep the L4D2 dedicated server awake", true, 0.0f, true, 1.0f);
+ConVar preserveSourceTV("l4d2_hibernation_preserve_sourcetv", "0", FCVAR_NONE,
+                        "Keep the SourceTV master connected during hibernation", true, 0.0f, true, 1.0f);
 
 ReadHibernation readHibernation = nullptr;
 void* gameServer = nullptr;
 safetyhook::InlineHook hibernationHook;
+safetyhook::MidHook botDisconnectHook;
+safetyhook::MidHook sourceModDisconnectHook;
+CheckSourceTV checkHLTV = nullptr;
+CheckSourceTV isSourceModTV = nullptr;
+std::uintptr_t nextBot = 0;
+std::uintptr_t nextSourceModClient = 0;
+bool preservedHLTV = false;
 HibernationTransition transition;
 IForward* beforeEnter = nullptr;
 IForward* afterEnter = nullptr;
@@ -41,6 +54,20 @@ void* ResolveEngineSymbol(IGameConfig* config, const char* key, char* error, siz
     return address;
 }
 
+void OnHibernationBotDisconnect(safetyhook::Context& context)
+{
+    if (preserveSourceTV.GetBool() && checkHLTV(reinterpret_cast<const void*>(context.edi))) {
+        preservedHLTV = true;
+        context.eip = nextBot;
+    }
+}
+
+void OnSourceModHibernationDisconnect(safetyhook::Context& context)
+{
+    if (preservedHLTV && isSourceModTV(reinterpret_cast<const void*>(context.esi)))
+        context.eip = nextSourceModClient;
+}
+
 void OnSetHibernating(void* server, bool requested)
 {
     const auto original = hibernationHook.original<SetHibernation>();
@@ -56,7 +83,11 @@ void OnSetHibernating(void* server, bool requested)
             beforeEnter->Execute(&result);
             return result < Pl_Handled;
         },
-        [server, original](bool entering) { original(server, entering); },
+        [server, original](bool entering) {
+            const bool outerPreservedHLTV = std::exchange(preservedHLTV, false);
+            original(server, entering);
+            preservedHLTV = outerPreservedHLTV;
+        },
         [](bool hibernating) { (hibernating ? afterEnter : afterExit)->Execute(); });
 }
 
@@ -110,6 +141,7 @@ public:
             std::snprintf(error, maxlen, "Could not register %s", adminBlock.GetName());
             return false;
         }
+        RegisterSourceTVProtection();
         sharesys->AddNatives(myself, natives);
         sharesys->RegisterLibrary(myself, Library);
         return true;
@@ -118,11 +150,133 @@ public:
     void SDK_OnUnload() override
     {
         ReleaseHook();
+        if (sourceTVProtectionRegistered_)
+            META_UNREGCVAR(&preserveSourceTV);
+        sourceTVProtectionRegistered_ = false;
         META_UNREGCVAR(&adminBlock);
     }
 
 private:
     ICvar* cvar_ = nullptr;
+    bool sourceTVProtectionRegistered_ = false;
+
+    void PrepareSourceTVProtection(IGameConfig* config, void* target)
+    {
+        char error[256]{};
+        auto isHLTV = reinterpret_cast<CheckSourceTV>(
+            ResolveEngineSymbol(config, "CBaseClient::IsHLTV", error, sizeof(error)));
+        if (!isHLTV) {
+            META_CONPRINTF("[L4D2-HIB] SourceTV protection unavailable: %s\n", error);
+            return;
+        }
+
+        int offset = 0;
+        if (!config->GetOffset("CGameServer::HibernationBotDisconnect", &offset)
+            || offset < 4 || offset > 0x1e0) {
+            META_CONPRINTF("[L4D2-HIB] SourceTV protection unavailable: invalid bot disconnect offset\n");
+            return;
+        }
+
+        const auto entry = static_cast<std::uint8_t*>(target);
+        const auto disconnect = entry + offset;
+        // Build 10097 branches around the disconnect with EDI holding the client.
+        // Reuse that branch so HLTV follows the normal path to the next client.
+        constexpr std::uint8_t before[] = {0x84, 0xc0, 0x75, 0xc5};
+        constexpr std::uint8_t start[] = {0x8b, 0x07, 0x83, 0xc3, 0x01, 0xc7, 0x44, 0x24, 0x04};
+        constexpr std::uint8_t call[] = {0x89, 0x3c, 0x24, 0xff, 0x50, 0x3c};
+        constexpr std::uint8_t loop[] = {0x83, 0xc3, 0x01};
+        constexpr int skipDistance = 0x3b;
+        if (offset < skipDistance || std::memcmp(disconnect - sizeof(before), before, sizeof(before)) != 0
+            || std::memcmp(disconnect, start, sizeof(start)) != 0
+            || std::memcmp(disconnect + 13, call, sizeof(call)) != 0
+            || std::memcmp(disconnect - skipDistance, loop, sizeof(loop)) != 0) {
+            META_CONPRINTF("[L4D2-HIB] SourceTV protection unavailable: bot disconnect instructions changed\n");
+            return;
+        }
+
+        auto hook = safetyhook::MidHook::create(disconnect, OnHibernationBotDisconnect,
+                                               safetyhook::MidHook::StartDisabled);
+        if (!hook) {
+            META_CONPRINTF("[L4D2-HIB] SourceTV protection unavailable: could not prepare bot disconnect hook\n");
+            return;
+        }
+
+        checkHLTV = isHLTV;
+        nextBot = reinterpret_cast<std::uintptr_t>(disconnect - skipDistance);
+        botDisconnectHook = std::move(hook.value());
+    }
+
+    void RegisterSourceTVProtection()
+    {
+        if (!botDisconnectHook)
+            return;
+        if (cvar_->FindVar(preserveSourceTV.GetName())) {
+            META_CONPRINTF("[L4D2-HIB] SourceTV protection unavailable: %s is already registered\n",
+                           preserveSourceTV.GetName());
+            return;
+        }
+
+        preserveSourceTV.SetValue(0);
+        if (!META_REGCVAR(&preserveSourceTV) || !botDisconnectHook.enable()) {
+            META_UNREGCVAR(&preserveSourceTV);
+            META_CONPRINTF("[L4D2-HIB] SourceTV protection unavailable: could not register or enable it\n");
+            return;
+        }
+        sourceTVProtectionRegistered_ = true;
+        if (!EnableSourceModSlotProtection())
+            META_CONPRINTF("[L4D2-HIB] SourceMod HLTV slot protection unavailable for this core binary\n");
+    }
+
+    bool EnableSourceModSlotProtection()
+    {
+        // Locate the actual core loaded by this instance, including custom sm_basepath layouts.
+        const auto vtable = *reinterpret_cast<void* const*>(smutils);
+        Dl_info module{};
+        if (!dladdr(vtable, &module) || !module.dli_fname)
+            return false;
+        void* core = dlopen(module.dli_fname, RTLD_NOW | RTLD_NOLOAD);
+        if (!core)
+            return false;
+        const auto entry = static_cast<std::uint8_t*>(memutils->ResolveSymbol(
+            core, "_ZN13PlayerManager25OnServerHibernationUpdateEb"));
+        const auto isTV = reinterpret_cast<CheckSourceTV>(memutils->ResolveSymbol(
+            core, "_ZNK7CPlayer10IsSourceTVEv"));
+        dlclose(core);
+        if (!entry || !isTV)
+            return false;
+
+        // The builds use ESI for the CPlayer and branch to the next slot when it is not fake.
+        // Use that same branch before either of SourceMod's synthetic disconnect callbacks.
+        constexpr std::uint8_t predicate[] = {0x8b, 0x06, 0x89, 0x34, 0x24, 0xff, 0x50, 0x18, 0x84, 0xc0, 0x74};
+        constexpr std::uint8_t disconnectCode[] = {
+            0x8b, 0x47, 0x48, 0x8b, 0x55, 0xf0, 0x8b, 0x0c, 0x10, 0x01, 0xd0, 0x89, 0x04, 0x24, 0xff, 0x51, 0x0c,
+        };
+        constexpr std::uint8_t loop7230[] = {0x8b, 0x4d, 0xdc, 0x8d, 0x41, 0x01, 0x3b, 0x4f, 0x50};
+        constexpr std::uint8_t loop7255[] = {0x8b, 0x45, 0xe4, 0x3b, 0x47, 0x50, 0x8d, 0x40, 0x01};
+        for (const auto offset : {0xa9, 0xbb}) {
+            const auto disconnect = entry + offset;
+            if (std::memcmp(disconnect - sizeof(predicate) - 1, predicate, sizeof(predicate)) != 0
+                || std::memcmp(disconnect, disconnectCode, sizeof(disconnectCode)) != 0)
+                continue;
+            const auto branch = static_cast<std::int8_t>(disconnect[-1]);
+            if (branch != -0x39 && branch != -0x3b)
+                continue;
+            const auto next = disconnect + branch;
+            if (std::memcmp(next, loop7230, sizeof(loop7230)) != 0
+                && std::memcmp(next, loop7255, sizeof(loop7255)) != 0)
+                continue;
+
+            auto hook = safetyhook::MidHook::create(disconnect, OnSourceModHibernationDisconnect,
+                                                   safetyhook::MidHook::StartDisabled);
+            if (!hook)
+                return false;
+            isSourceModTV = isTV;
+            nextSourceModClient = reinterpret_cast<std::uintptr_t>(next);
+            sourceModDisconnectHook = std::move(hook.value());
+            return sourceModDisconnectHook.enable().has_value();
+        }
+        return false;
+    }
 
     bool LoadHook(char* error, size_t maxlen)
     {
@@ -150,6 +304,8 @@ private:
                     target = ResolveEngineSymbol(config, "CGameServer::SetHibernating", error, maxlen);
             }
         }
+        if (target)
+            PrepareSourceTVProtection(config, target);
         gameconfs->CloseGameConfigFile(config);
         if (!target)
             return false;
@@ -179,6 +335,13 @@ private:
 
     void ReleaseHook()
     {
+        sourceModDisconnectHook.reset();
+        botDisconnectHook.reset();
+        isSourceModTV = nullptr;
+        nextSourceModClient = 0;
+        preservedHLTV = false;
+        checkHLTV = nullptr;
+        nextBot = 0;
         hibernationHook.reset();
         for (IForward* forward : {beforeEnter, afterEnter, afterExit}) {
             if (forward)

@@ -8,6 +8,7 @@ al iniciar SourceMod.
 | Interfaz | Comportamiento |
 | --- | --- |
 | `l4d2_hibernation_block` | `1` impide nuevas entradas. `0` deja la decisión al motor y al forward. |
+| `l4d2_hibernation_preserve_sourcetv` | `1` protege al cliente maestro HLTV durante la limpieza de bots al hibernar. Predeterminado `0`. |
 | `L4D2_OnHibernationEnter_Pre()` | Se emite antes de la transición. `Plugin_Handled` o `Plugin_Stop` la aplazan. |
 | `L4D2_OnHibernationEnter_Post()` | Se emite al volver del motor con el servidor en hibernación. La limpieza del motor ya se ejecutó. |
 | `L4D2_OnHibernationExit_Post()` | Se emite tras un despertar efectivo. Un jugador que se está conectando puede seguir en el proceso de carga. |
@@ -29,6 +30,37 @@ Si el motor vuelve a cambiar de estado dentro de la misma llamada, el forward
 posterior refleja el estado final. Si vuelve al estado inicial antes de
 terminar la llamada, no se emite un aviso posterior.
 
+## Prioridad del bloqueo con Confogl
+
+Confogl pone `sb_all_bot_game` en `1` al iniciar un match y lo devuelve a `0`
+al terminarlo. En el build 10097, ese cambio a `0` puede poner
+`sv_hibernate_when_empty` en `1` y permitir que el motor intente hibernar si se
+cumplen las demás condiciones.
+
+Con la extensión cargada y `l4d2_hibernation_block 1`, la entrada queda vetada
+antes de que el motor ejecute la transición, incluso con
+`sv_hibernate_when_empty 1`. Confogl conserva el control de `sb_all_bot_game`.
+Con `l4d2_hibernation_block 0`, el motor puede intentar hibernar y los plugins
+pueden aplazar la entrada mediante `L4D2_OnHibernationEnter_Pre`.
+
+## Protección de SourceTV
+
+La opción `l4d2_hibernation_preserve_sourcetv 1` omite la desconexión del
+cliente HLTV al entrar en hibernación. El motor sigue limpiando los bots de
+juego y los plugins conservan su capacidad de vetar la entrada mientras
+tengan trabajo pendiente. La opción actúa sobre el maestro que ya existe
+cuando el servidor se duerme.
+
+La extensión registra esta ConVar cuando puede verificar las instrucciones
+de desconexión del build 10097. Si cambia ese punto, el log identifica el
+fallo y la API de hibernación sigue disponible.
+
+En compilaciones compatibles de SourceMod, la extensión también conserva el
+slot HLTV durante la limpieza interna de clientes cuando el motor retuvo el
+bot. SourceMod sigue notificando la entrada en hibernación y limpiando los
+demás bots. Si las instrucciones del core cambian, la extensión avisa en
+consola y sigue protegiendo el bot en el motor.
+
 ## Enlaces con el motor
 
 La configuración `l4d2_hibernation.games.txt` resuelve en `engine_srv.so` el
@@ -48,3 +80,21 @@ activo.
 Con la política de reinicio del perfil apartada durante el ensayo, cambiar
 `sb_all_bot_game` a `0` puso `sv_hibernate_when_empty` en `1`. SourceTV dejó
 de emitir al hibernar y volvió al recargar el mapa después del despertar.
+
+En Competitive DEV, con el mismo build, `c2m1_highway` y
+`l4d2_hibernation_block 0`, BanSystem cerró la primera demo y el servidor
+entró en hibernación con la protección en `1`. Al volver un jugador, el
+grabador inició otra demo sin recargar el mapa. Las dos demos quedaron
+cerradas con los ticks finales `795` y `919`.
+
+En la segunda salida se puso la protección en `0`, y el grabador dejó de
+estar disponible al hibernar. En esa primera revisión, SourceMod perdía el
+slot HLTV durante la entrada con la protección activa. SourceTV Manager
+conservaba el grabador y BanSystem completaba la segunda grabación.
+
+Al repetir el ciclo con la protección del slot y SourceMod
+`1.12.0.7230`, la sonda registró un slot HLTV antes de dormir, durante la
+hibernación y después de despertar. BanSystem abrió una demo nueva y su
+tick avanzó en el mismo `c2m1_highway`. Los manifiestos de ambas demos
+quedaron en `closed`, con ticks finales `444` y `2118`. El PID y la
+secuencia de inicio del mapa se mantuvieron durante el ciclo.
