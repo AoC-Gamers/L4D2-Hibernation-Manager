@@ -35,3 +35,15 @@ número de build, el objeto del servidor, la consulta de estado y la función de
 transición. Un build distinto de 10097 o un selector sin resolver hace fallar
 la carga con el diagnóstico en consola. La prueba nativa local cubre la
 política con un motor simulado.
+
+## Validación en SRCDS
+
+En Linux x86 con el motor 10097 se comprobó la carga y recarga de la ConVar,
+el bloqueo manual antes del forward, el veto de un plugin y una transición
+completa. La sonda recibió un aviso de entrada y uno de salida. El despertar
+se provocó con `sv_hibernate_when_empty 0` mientras el bloqueo manual seguía
+activo.
+
+Con la política de reinicio del perfil apartada durante el ensayo, cambiar
+`sb_all_bot_game` a `0` puso `sv_hibernate_when_empty` en `1`. SourceTV dejó
+de emitir al hibernar y volvió al recargar el mapa después del despertar.

@@ -8,3 +8,7 @@
 - Forwards de entrada y salida y natives de consulta del estado.
 - Compilación y ZIP local para Linux x86 con el perfil inicial del motor 10097.
 - CI de Linux con prueba de transiciones, compilación de la API pública y validación del ZIP.
+
+### Corregido
+
+- La ConVar de bloqueo se registra en cada carga y vuelve a su valor predeterminado al recargar la extensión.

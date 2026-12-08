@@ -76,7 +76,7 @@ const sp_nativeinfo_t natives[] = {
     {nullptr, nullptr},
 };
 
-class HibernationExtension final : public SDKExtension, public IConCommandBaseAccessor {
+class HibernationExtension final : public SDKExtension {
 public:
     bool SDK_OnMetamodLoad(ISmmAPI* ismm, char* error, size_t maxlen, bool) override
     {
@@ -92,6 +92,10 @@ public:
 
     bool SDK_OnLoad(char* error, size_t maxlen, bool) override
     {
+        if (cvar_->FindVar(adminBlock.GetName())) {
+            std::snprintf(error, maxlen, "The ConVar %s is already registered", adminBlock.GetName());
+            return false;
+        }
         if (!LoadHook(error, maxlen)) {
             META_CONPRINTF("[L4D2-HIB] %s\n", error);
             ReleaseHook();
@@ -99,7 +103,13 @@ public:
         }
 
         g_pCVar = cvar_;
-        ConVar_Register(0, this);
+        adminBlock.SetValue(0);
+        if (!META_REGCVAR(&adminBlock)) {
+            META_UNREGCVAR(&adminBlock);
+            ReleaseHook();
+            std::snprintf(error, maxlen, "Could not register %s", adminBlock.GetName());
+            return false;
+        }
         sharesys->AddNatives(myself, natives);
         sharesys->RegisterLibrary(myself, Library);
         return true;
@@ -108,12 +118,7 @@ public:
     void SDK_OnUnload() override
     {
         ReleaseHook();
-        ConVar_Unregister();
-    }
-
-    bool RegisterConCommandBase(ConCommandBase* command) override
-    {
-        return META_REGCVAR(command);
+        META_UNREGCVAR(&adminBlock);
     }
 
 private:
