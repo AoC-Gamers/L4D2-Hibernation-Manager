@@ -1,0 +1,9 @@
+# Changelog
+
+## [Unreleased]
+
+### Añadido
+
+- Bloqueo manual y veto de plugins antes de que L4D2 entre en hibernación.
+- Forwards de entrada y salida y natives de consulta del estado.
+- Compilación y ZIP local para Linux x86 con el perfil inicial del motor 10097.

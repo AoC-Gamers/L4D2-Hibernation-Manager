@@ -1,0 +1,37 @@
+# L4D2 Hibernation Control
+
+Extensión de SourceMod que permite aplazar la entrada en hibernación de un
+servidor dedicado de Left 4 Dead 2 y avisa a los plugins antes y después del
+cambio de estado.
+
+El prototipo apunta a **Linux x86, motor 10097, SourceMod 1.12 y Metamod:Source
+1.12**. El paquete local y la API se comprueban de forma independiente de la
+prueba de carga y transiciones en SRCDS.
+
+## Compilación
+
+Se requiere GNU Make, GCC/G++ con multilib x86, Git y Python 3.
+La ruta de dependencias predeterminada es `.deps/exts-linux/`. Usa
+`DEPS_DIR` para reutilizar los mismos SDK desde otra carpeta.
+
+```sh
+make deps-exts-linux
+make release-linux
+make validate-artifact-linux
+make test-native
+make test-api SPCOMP=/ruta/al/spcomp
+```
+
+La salida es `dist/release/l4d2-hibernation-control-local-linux.zip`.
+
+## Uso en un servidor de pruebas
+
+Extrae el árbol `addons/` en `left4dead2/` y carga la extensión con
+`sm exts load l4d2_hibernation`. Usa `l4d2_hibernation_block 1`
+para impedir nuevas entradas en hibernación y `0` para permitir la evaluación
+normal. Consulta la [API y el orden del flujo](docs/api/README.md).
+
+El motor conserva la decisión de cuándo intentar dormir y cómo despertar.
+El prototipo reconoce el build del motor y resuelve sus símbolos antes de
+habilitar el hook. `sv_hibernate_when_empty` y `sb_all_bot_game` siguen
+formando parte de la política del juego.

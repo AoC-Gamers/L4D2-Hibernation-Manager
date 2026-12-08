@@ -1,0 +1,29 @@
+"Games"
+{
+    "left4dead2"
+    {
+        "Signatures"
+        {
+            "build_number"
+            {
+                "library"  "engine"
+                "linux"    "@_Z12build_numberv"
+            }
+            "GameServer"
+            {
+                "library"  "engine"
+                "linux"    "@sv"
+            }
+            "CGameServer::IsHibernating"
+            {
+                "library"  "engine"
+                "linux"    "@_ZNK11CGameServer13IsHibernatingEv"
+            }
+            "CGameServer::SetHibernating"
+            {
+                "library"  "engine"
+                "linux"    "@_ZN11CGameServer14SetHibernatingEb"
+            }
+        }
+    }
+}

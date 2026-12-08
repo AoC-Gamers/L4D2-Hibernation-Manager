@@ -1,0 +1,6 @@
+* text=auto
+*.txt text eol=lf
+*.sh text eol=lf
+*.so binary
+*.smx binary
+*.zip binary

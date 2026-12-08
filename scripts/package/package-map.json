@@ -1,0 +1,12 @@
+{
+  "archive": "l4d2-hibernation-control-local-linux.zip",
+  "extension": "addons/sourcemod/extensions/l4d2_hibernation.ext.2.l4d2.so",
+  "files": [
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE.md",
+    "addons/sourcemod/gamedata/l4d2_hibernation.games.txt",
+    "addons/sourcemod/scripting/include/l4d2_hibernation.inc"
+  ]
+}
