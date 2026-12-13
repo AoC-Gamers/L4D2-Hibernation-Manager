@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: hibernation-manager-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/develop' }}
+  cancel-in-progress: false
 
 jobs:
   runner:
@@ -73,8 +73,8 @@ jobs:
           if-no-files-found: error
           archive: false
 
-  publish-develop:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+  publish-channel:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     needs: build-linux
     runs-on: ubuntu-24.04
     permissions:
@@ -86,7 +86,7 @@ jobs:
           name: l4d2-hibernation-manager-linux.zip
           skip-decompress: true
           path: dist/release
-      - name: Publicar ZIP validado en Develop
+      - name: Publicar el ZIP validado en el canal de la rama
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/publish-develop.sh
+        run: bash scripts/ci/publish-channel.sh

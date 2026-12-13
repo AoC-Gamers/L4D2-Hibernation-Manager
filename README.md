@@ -22,11 +22,17 @@ make validate-artifact-linux
 make test-ci
 ```
 
-La salida es `dist/release/l4d2-hibernation-manager-linux.zip`. GitHub Actions
-compila y valida ese ZIP para Linux x86. Cada push a `develop` publica el
-artefacto de la misma ejecución en
-[Develop](https://github.com/AoC-Gamers/L4D2-Hibernation-Manager/releases/tag/channel/develop).
-El runner se selecciona con `L4D2_EXT_LINUX_RUNNER`.
+La salida local es `dist/release/l4d2-hibernation-manager-linux.zip`.
+GitHub Actions usa el runner `L4D2_EXT_LINUX_RUNNER` para compilar y validar
+el paquete Linux x86. Cada push a una de estas ramas publica el ZIP validado
+en la misma ejecución.
+
+| Rama | Canal | ZIP | Tipo |
+| --- | --- | --- | --- |
+| `main` | [Latest](https://github.com/AoC-Gamers/L4D2-Hibernation-Manager/releases/tag/channel/latest) | `l4d2-hibernation-manager-latest-linux.zip` | Estable |
+| `develop` | [Develop](https://github.com/AoC-Gamers/L4D2-Hibernation-Manager/releases/tag/channel/develop) | `l4d2-hibernation-manager-linux.zip` | Prelanzamiento |
+
+Las solicitudes de cambio y las ejecuciones manuales validan el paquete sin publicar.
 
 ## Uso en un servidor de pruebas
 
