@@ -41,6 +41,17 @@ HibernationTransition transition;
 IForward* beforeEnter = nullptr;
 IForward* afterEnter = nullptr;
 IForward* afterExit = nullptr;
+IForward* pulse = nullptr;
+safetyhook::InlineHook hostFrameHook;
+HibernationPulse cadence;
+
+bool OnHostFrame(void* host)
+{
+    const bool running = hostFrameHook.original<bool (*)(void*)>()(host);
+    if (running && cadence.Due(HibernationPulse::Clock::now()) && readHibernation(gameServer))
+        pulse->Execute();
+    return running;
+}
 
 void* ResolveEngineSymbol(IGameConfig* config, const char* key, char* error, size_t maxlen)
 {
@@ -88,7 +99,10 @@ void OnSetHibernating(void* server, bool requested)
             original(server, entering);
             preservedHLTV = outerPreservedHLTV;
         },
-        [](bool hibernating) { (hibernating ? afterEnter : afterExit)->Execute(); });
+        [](bool hibernating) {
+            cadence.Reset(HibernationPulse::Clock::now());
+            (hibernating ? afterEnter : afterExit)->Execute();
+        });
 }
 
 cell_t NativeIsHibernating(IPluginContext*, const cell_t*)
@@ -304,16 +318,18 @@ private:
                     target = ResolveEngineSymbol(config, "CGameServer::SetHibernating", error, maxlen);
             }
         }
-        if (target)
+        void* frame = target ? ResolveEngineSymbol(config, "CDedicatedServerAPI::RunFrame", error, maxlen) : nullptr;
+        if (frame)
             PrepareSourceTVProtection(config, target);
         gameconfs->CloseGameConfigFile(config);
-        if (!target)
+        if (!frame)
             return false;
 
         beforeEnter = forwards->CreateForward("L4D2_OnHibernationEnter_Pre", ET_Event, 0, nullptr);
         afterEnter = forwards->CreateForward("L4D2_OnHibernationEnter_Post", ET_Ignore, 0, nullptr);
         afterExit = forwards->CreateForward("L4D2_OnHibernationExit_Post", ET_Ignore, 0, nullptr);
-        if (!beforeEnter || !afterEnter || !afterExit) {
+        pulse = forwards->CreateForward("L4D2_OnHibernationPulse", ET_Ignore, 0, nullptr);
+        if (!beforeEnter || !afterEnter || !afterExit || !pulse) {
             std::snprintf(error, maxlen, "Could not create the hibernation forwards");
             return false;
         }
@@ -323,6 +339,18 @@ private:
         if (!hook) {
             std::snprintf(error, maxlen, "Could not prepare CGameServer::SetHibernating hook (%d)",
                           static_cast<int>(hook.error().type));
+            return false;
+        }
+        auto hostHook = safetyhook::InlineHook::create(frame, reinterpret_cast<void*>(&OnHostFrame),
+                                                       safetyhook::InlineHook::StartDisabled);
+        if (!hostHook) {
+            std::snprintf(error, maxlen, "Could not prepare dedicated host frame hook");
+            return false;
+        }
+        hostFrameHook = std::move(hostHook.value());
+        cadence.Reset(HibernationPulse::Clock::now());
+        if (!hostFrameHook.enable()) {
+            std::snprintf(error, maxlen, "Could not enable dedicated host frame hook");
             return false;
         }
         hibernationHook = std::move(hook.value());
@@ -342,12 +370,13 @@ private:
         preservedHLTV = false;
         checkHLTV = nullptr;
         nextBot = 0;
+        hostFrameHook.reset();
         hibernationHook.reset();
-        for (IForward* forward : {beforeEnter, afterEnter, afterExit}) {
+        for (IForward* forward : {beforeEnter, afterEnter, afterExit, pulse}) {
             if (forward)
                 forwards->ReleaseForward(forward);
         }
-        beforeEnter = afterEnter = afterExit = nullptr;
+        beforeEnter = afterEnter = afterExit = pulse = nullptr;
         gameServer = nullptr;
         readHibernation = nullptr;
         transition = {};

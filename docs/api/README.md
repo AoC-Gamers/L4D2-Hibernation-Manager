@@ -98,3 +98,17 @@ hibernación y después de despertar. BanSystem abrió una demo nueva y su
 tick avanzó en el mismo `c2m1_highway`. Los manifiestos de ambas demos
 quedaron en `closed`, con ticks finales `444` y `2118`. El PID y la
 secuencia de inicio del mapa se mantuvieron durante el ciclo.
+
+## Pulso durante el reposo
+
+Desde 0.2.0, `L4D2_OnHibernationPulse()` se emite en el hilo del servidor
+después de `CDedicatedServerAPI::RunFrame` si el motor continúa activo y
+`CGameServer::IsHibernating` sigue siendo verdadero. El reloj monotónico
+limita el aviso a uno por segundo. El primer aviso espera un segundo tras
+la transición. Se omiten intervalos perdidos. La carga tardía durante el
+reposo también recibe pulsos. El forward no despierta al motor ni adelanta
+la simulación. Los consumidores deben evitar trabajo bloqueante y limitar
+su propia cadencia de red.
+
+El gamedata y el binario se instalan juntos. La firma Linux se resuelve por
+símbolo para el build soportado, sin direcciones fijas.

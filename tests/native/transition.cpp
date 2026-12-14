@@ -10,6 +10,15 @@ int main()
 {
     HibernationTransition policy;
     auto now = HibernationTransition::Clock::time_point{};
+    HibernationPulse pulse;
+    pulse.Reset(now);
+    assert(!pulse.Due(now + 999ms));
+    assert(pulse.Due(now + 1s));
+    assert(pulse.Due(now + 8s));
+    assert(!pulse.Due(now + 8s));
+    pulse.Reset(now + 8500ms);
+    assert(!pulse.Due(now + 9s));
+    assert(pulse.Due(now + 9500ms));
     bool asleep = false;
     bool adminBlocks = false;
     bool pluginAllows = false;

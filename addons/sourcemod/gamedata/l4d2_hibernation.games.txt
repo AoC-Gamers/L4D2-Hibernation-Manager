@@ -17,6 +17,11 @@
                 "library"  "engine"
                 "linux"    "@_Z12build_numberv"
             }
+            "CDedicatedServerAPI::RunFrame"
+            {
+                "library"  "engine"
+                "linux"    "@_ZN19CDedicatedServerAPI8RunFrameEv"
+            }
             "GameServer"
             {
                 "library"  "engine"

@@ -24,3 +24,8 @@ public void L4D2_OnHibernationExit_Post()
 {
     PrintToServer("Hibernating: %d", L4D2_Hibernation_IsHibernating());
 }
+
+public void L4D2_OnHibernationPulse()
+{
+    PrintToServer("Sleeping pulse");
+}

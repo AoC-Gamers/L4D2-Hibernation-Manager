@@ -54,3 +54,20 @@ private:
     Phase phase_ = Phase::Idle;
     Clock::time_point retryAfter_ = Clock::time_point::min();
 };
+
+// Driven by the dedicated host, independent of simulation ticks.
+class HibernationPulse {
+public:
+    using Clock = std::chrono::steady_clock;
+
+    void Reset(Clock::time_point now) { next_ = now + std::chrono::seconds(1); }
+
+    bool Due(Clock::time_point now)
+    {
+        if (now < next_) return false;
+        Reset(now); // Never replay missed pulses after a stall.
+        return true;
+    }
+private:
+    Clock::time_point next_{};
+};

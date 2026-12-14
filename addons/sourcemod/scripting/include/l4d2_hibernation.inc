@@ -39,6 +39,9 @@ forward void L4D2_OnHibernationEnter_Post();
  */
 forward void L4D2_OnHibernationExit_Post();
 
+/** Main thread, at most once per second while asleep. No catch-up. */
+forward void L4D2_OnHibernationPulse();
+
 public Extension __ext_l4d2_hibernation =
 {
     name = "L4D2 Hibernation Manager",
