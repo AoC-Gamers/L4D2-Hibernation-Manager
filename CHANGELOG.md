@@ -4,6 +4,8 @@
 
 ### Añadido
 
+- Nativas `L4D2_Hibernation_Enter()` y `L4D2_Hibernation_Exit(seconds)` con plazo mínimo despierto y consulta en `IsBlocked()`.
+
 - Bloqueo manual y veto de plugins antes de que L4D2 entre en hibernación.
 - Forwards de entrada y salida y natives de consulta del estado.
 - Compilación y ZIP local para Linux x86 con el perfil inicial del motor 10097.

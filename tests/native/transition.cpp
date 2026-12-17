@@ -28,8 +28,8 @@ int main()
 
     auto read = [&] { return asleep; };
     auto manualBlock = [&] { return adminBlocks; };
-    auto pre = [&] { ++questions; return pluginAllows; };
-    auto post = [&](bool state) { transitions.push_back(state); };
+    auto pre = [&] { assert(policy.Busy()); ++questions; return pluginAllows; };
+    auto post = [&](bool state) { assert(policy.Busy()); transitions.push_back(state); };
     auto apply = [&](bool state) { ++engineCalls; asleep = state; };
     auto run = [&](bool requested) { policy.Run(requested, now, read, manualBlock, pre, apply, post); };
 
@@ -72,4 +72,22 @@ int main()
     };
     policy.Run(true, now, read, manualBlock, pre, enterThenWake, post);
     assert(!asleep && engineCalls == 4 && questions == 3 && transitions.size() == 2);
+
+    // A timed wake survives shorter requests and extends from the latest call.
+    assert(!policy.Busy());
+    policy.KeepAwake(now, 15s);
+    policy.KeepAwake(now + 2s, 3s);
+    policy.KeepAwake(now + 3s, 0s);
+    assert(policy.IsBlocked(false, now + 14999ms));
+    assert(!policy.IsBlocked(false, now + 15s));
+    policy.KeepAwake(now + 10s, 10s);
+    now += 19999ms;
+    run(true);
+    assert(!asleep && questions == 3);
+    now += 1ms;
+    run(true);
+    assert(asleep && questions == 4 && !policy.Busy());
+    assert(policy.IsBlocked(true, now));
+    run(false);
+    assert(!asleep && !policy.IsBlocked(false, now));
 }

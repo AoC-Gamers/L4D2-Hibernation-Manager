@@ -97,6 +97,8 @@ test-api:
 	@mkdir -p .build/tests
 	"$(SPCOMP)" -E "-i$(SM)/plugins/include" -iaddons/sourcemod/scripting/include \
 	  tests/sourcepawn/api.sp -o.build/tests/api.smx
+	"$(SPCOMP)" -E "-i$(SM)/plugins/include" -iaddons/sourcemod/scripting/include \
+	  tests/sourcepawn/cycle.sp -o.build/tests/cycle.smx
 
 check-ci:
 	actionlint .github/workflows/ci.yml

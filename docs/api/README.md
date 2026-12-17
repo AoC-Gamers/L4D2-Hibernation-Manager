@@ -13,7 +13,9 @@ al iniciar SourceMod.
 | `L4D2_OnHibernationEnter_Post()` | Se emite al volver del motor con el servidor en hibernación. La limpieza del motor ya se ejecutó. |
 | `L4D2_OnHibernationExit_Post()` | Se emite tras un despertar efectivo. Un jugador que se está conectando puede seguir en el proceso de carga. |
 | `L4D2_Hibernation_IsHibernating()` | Consulta el estado actual del objeto servidor. También sirve en carga tardía. |
-| `L4D2_Hibernation_IsBlocked()` | Indica si hay un bloqueo manual o una pausa breve por un veto reciente. |
+| `L4D2_Hibernation_IsBlocked()` | Indica si hay un bloqueo manual, un plazo activo o una pausa breve por un veto reciente. |
+| `L4D2_Hibernation_Enter()` | Pide al motor que evalúe la entrada y devuelve si quedó dormido. |
+| `L4D2_Hibernation_Exit(int seconds = 0)` | Despierta y devuelve si quedó activo. Puede fijar un plazo mínimo despierto en segundos. |
 
 El bloqueo manual evita consultar a los plugins para un intento de entrada.
 Tras un veto, la extensión espera al menos 250 ms de tiempo monotónico antes
@@ -29,6 +31,36 @@ pudiendo despertar sin veto.
 Si el motor vuelve a cambiar de estado dentro de la misma llamada, el forward
 posterior refleja el estado final. Si vuelve al estado inicial antes de
 terminar la llamada, no se emite un aviso posterior.
+
+## Control desde SourcePawn (0.3.0)
+
+Llama a las nativas con el mapa activo. Se rechazan con `false` las llamadas
+sin mapa o dentro de los forwards de transición previa y posterior. Sí se
+puede despertar desde `L4D2_OnHibernationPulse()`. Si se admiten versiones
+anteriores, comprueba la disponibilidad de las nuevas nativas antes de usarlas.
+
+`Enter()` devuelve `true` si ya duerme. Con una reserva o un bloqueo devuelve
+`false`. En otro caso solicita la evaluación normal del motor, respetando los
+clientes conectados, las cvars y los vetos. No modifica la configuración ni
+encola un intento futuro.
+
+`Exit(300)` protege la entrada durante al menos cinco minutos desde la
+solicitud, incluso si ya estaba despierto. El plazo compartido usa el reloj
+monotónico del proceso y se aplica antes de despertar. Solo puede ampliarse.
+`Exit()` conserva el plazo vigente. Los segundos negativos generan un error
+de nativa. Descargar el consumidor no cancela el plazo. Al vencer, el motor
+puede volver a dormir si se cumplen las condiciones normales. No se fuerza
+una transición. Para una espera condicionada, usa `Exit()` y devuelve
+`Plugin_Handled` desde `L4D2_OnHibernationEnter_Pre()` mientras dure el trabajo.
+
+### Prueba manual de ciclo
+
+`make test-api` compila `.build/tests/cycle.smx` fuera del ZIP. Cárgalo solo en
+DEV vacío y sin reserva, con hibernación habilitada. El primer pulso inicia la
+prueba. La sonda despierta por 5 segundos, amplía a 15, solicita 2 e intenta
+dormir antes de tiempo. Revisa que `earlyEnter=0` y que `autoEnter` sea al menos
+15 segundos. En el siguiente pulso comprueba `Exit()` y `Enter()` sin plazo.
+Otros plugins pueden aplazar la entrada. Descarga la sonda al terminar.
 
 ## Prioridad del bloqueo con Confogl
 

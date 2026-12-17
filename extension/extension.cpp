@@ -28,6 +28,10 @@ ConVar preserveSourceTV("l4d2_hibernation_preserve_sourcetv", "0", FCVAR_NONE,
                         "Keep the SourceTV master connected during hibernation", true, 0.0f, true, 1.0f);
 
 ReadHibernation readHibernation = nullptr;
+using UpdateHibernation = void (*)(void*);
+using ReservationCookie = std::uint64_t (*)(const void*);
+UpdateHibernation updateHibernation = nullptr;
+ReservationCookie reservationCookie = nullptr;
 void* gameServer = nullptr;
 safetyhook::InlineHook hibernationHook;
 safetyhook::MidHook botDisconnectHook;
@@ -115,7 +119,37 @@ cell_t NativeIsBlocked(IPluginContext*, const cell_t*)
     return transition.IsBlocked(adminBlock.GetBool(), HibernationTransition::Clock::now());
 }
 
+cell_t NativeEnter(IPluginContext*, const cell_t*)
+{
+    if (transition.Busy() || !smutils->IsMapRunning())
+        return false;
+    if (readHibernation(gameServer))
+        return true;
+    if (transition.IsBlocked(adminBlock.GetBool(), HibernationTransition::Clock::now())
+        || reservationCookie(gameServer))
+        return false;
+
+    // Let the engine evaluate clients, policy and post-game delay before the hook.
+    updateHibernation(gameServer);
+    return readHibernation(gameServer);
+}
+
+cell_t NativeExit(IPluginContext* context, const cell_t* params)
+{
+    const cell_t seconds = params[1];
+    if (seconds < 0)
+        return context->ThrowNativeError("Wake duration cannot be negative");
+    if (transition.Busy() || !smutils->IsMapRunning())
+        return false;
+
+    transition.KeepAwake(HibernationTransition::Clock::now(), std::chrono::seconds(seconds));
+    OnSetHibernating(gameServer, false);
+    return !readHibernation(gameServer);
+}
+
 const sp_nativeinfo_t natives[] = {
+    {"L4D2_Hibernation_Enter", NativeEnter},
+    {"L4D2_Hibernation_Exit", NativeExit},
     {"L4D2_Hibernation_IsHibernating", NativeIsHibernating},
     {"L4D2_Hibernation_IsBlocked", NativeIsBlocked},
     {nullptr, nullptr},
@@ -315,6 +349,12 @@ private:
                     readHibernation = reinterpret_cast<ReadHibernation>(
                         ResolveEngineSymbol(config, "CGameServer::IsHibernating", error, maxlen));
                 if (readHibernation)
+                    updateHibernation = reinterpret_cast<UpdateHibernation>(
+                        ResolveEngineSymbol(config, "CGameServer::UpdateHibernationState", error, maxlen));
+                if (updateHibernation)
+                    reservationCookie = reinterpret_cast<ReservationCookie>(
+                        ResolveEngineSymbol(config, "CBaseServer::GetReservationCookie", error, maxlen));
+                if (reservationCookie)
                     target = ResolveEngineSymbol(config, "CGameServer::SetHibernating", error, maxlen);
             }
         }
@@ -379,6 +419,8 @@ private:
         beforeEnter = afterEnter = afterExit = pulse = nullptr;
         gameServer = nullptr;
         readHibernation = nullptr;
+        updateHibernation = nullptr;
+        reservationCookie = nullptr;
         transition = {};
     }
 };

@@ -41,6 +41,10 @@ iniciar mediante el archivo `.autoload` del ZIP. Usa `l4d2_hibernation_block 1`
 para impedir nuevas entradas en hibernación y `0` para permitir la evaluación
 normal. Consulta la [API y el orden del flujo](docs/api/README.md).
 
+Desde 0.3.0, los plugins pueden solicitar la entrada con `L4D2_Hibernation_Enter()`
+y despertar con `L4D2_Hibernation_Exit(seconds)`. Actualiza juntos el binario, el
+gamedata y el include.
+
 El motor conserva la decisión de cuándo intentar dormir y cómo despertar.
 El prototipo reconoce el build del motor y resuelve sus símbolos antes de
 habilitar el hook. `sv_hibernate_when_empty` y `sb_all_bot_game` siguen

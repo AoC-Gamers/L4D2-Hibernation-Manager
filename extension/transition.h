@@ -9,7 +9,16 @@ public:
 
     bool IsBlocked(bool adminBlock, Clock::time_point now) const
     {
-        return adminBlock || now < retryAfter_;
+        return adminBlock || now < retryAfter_ || now < awakeUntil_;
+    }
+
+    bool Busy() const { return phase_ != Phase::Idle || notifying_; }
+
+    void KeepAwake(Clock::time_point now, std::chrono::seconds duration)
+    {
+        const auto deadline = now + duration;
+        if (duration.count() > 0 && deadline > awakeUntil_)
+            awakeUntil_ = deadline;
     }
 
     template <typename ReadState, typename AdminBlocked, typename Request, typename Apply, typename Notify>
@@ -44,13 +53,18 @@ public:
         const bool after = read();
         if (before != after) {
             retryAfter_ = Clock::time_point::min();
+            const bool nested = notifying_;
+            notifying_ = true;
             notify(after);
+            notifying_ = nested;
         }
     }
 
 private:
     enum class Phase { Idle, Consulting, Applying };
 
+    bool notifying_ = false;
+    Clock::time_point awakeUntil_ = Clock::time_point::min();
     Phase phase_ = Phase::Idle;
     Clock::time_point retryAfter_ = Clock::time_point::min();
 };

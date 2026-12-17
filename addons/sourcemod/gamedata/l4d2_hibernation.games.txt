@@ -32,6 +32,16 @@
                 "library"  "engine"
                 "linux"    "@_ZNK11CGameServer13IsHibernatingEv"
             }
+            "CGameServer::UpdateHibernationState"
+            {
+                "library"  "engine"
+                "linux"    "@_ZN11CGameServer22UpdateHibernationStateEv"
+            }
+            "CBaseServer::GetReservationCookie"
+            {
+                "library"  "engine"
+                "linux"    "@_ZNK11CBaseServer20GetReservationCookieEv"
+            }
             "CGameServer::SetHibernating"
             {
                 "library"  "engine"

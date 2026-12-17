@@ -6,6 +6,20 @@
 #define L4D2_HIBERNATION_LIBRARY "l4d2_hibernation"
 
 /**
+ * Ask the engine to sleep if eligible. Respects reservations, clients and vetoes.
+ * @return True if asleep after the request. Reentrant transitions are rejected.
+ */
+native bool L4D2_Hibernation_Enter();
+
+/**
+ * Wake up, also extending the shared minimum awake time when already awake.
+ * @param seconds Nonnegative minimum in real seconds. Zero keeps existing deadlines.
+ * @return True if awake after the request. Reentrant transitions are rejected.
+ * @error Negative duration.
+ */
+native bool L4D2_Hibernation_Exit(int seconds = 0);
+
+/**
  * Reads the dedicated server's current hibernation state.
  *
  * @return True if the server is hibernating, false if it is awake.
@@ -15,7 +29,7 @@ native bool L4D2_Hibernation_IsHibernating();
 /**
  * Checks whether new attempts to enter hibernation are currently blocked.
  *
- * @return True while the manual block or the delay after a plugin veto is active.
+ * @return True while the manual block, minimum awake time or the delay after a plugin veto is active.
  */
 native bool L4D2_Hibernation_IsBlocked();
 
@@ -57,6 +71,8 @@ public Extension __ext_l4d2_hibernation =
 #if !defined REQUIRE_EXTENSIONS
 public void __ext_l4d2_hibernation_SetNTVOptional()
 {
+    MarkNativeAsOptional("L4D2_Hibernation_Enter");
+    MarkNativeAsOptional("L4D2_Hibernation_Exit");
     MarkNativeAsOptional("L4D2_Hibernation_IsHibernating");
     MarkNativeAsOptional("L4D2_Hibernation_IsBlocked");
 }
