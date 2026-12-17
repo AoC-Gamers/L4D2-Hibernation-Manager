@@ -1,26 +1,35 @@
 # API de hibernación
 
 Incluye `<l4d2_hibernation>` en el plugin. Para dependencias opcionales, la
-biblioteca es `l4d2_hibernation`. Sus natives están disponibles al registrarse
+biblioteca es `l4d2_hibernation`. Sus nativas están disponibles al registrarse
 la biblioteca. El ZIP incluye el archivo `.autoload` para cargar la extensión
 al iniciar SourceMod.
 
-| Interfaz | Comportamiento |
+## ConVars
+
+La extensión registra estas variables en el motor. Puedes consultar su valor
+por nombre en la consola del servidor o con `FindConVar()` desde SourcePawn.
+
+| ConVar | Predeterminado | Con `0` | Con `1` |
+| --- | --- | --- | --- |
+| `l4d2_hibernation_block` | `0` | Permite que el motor evalúe la entrada. | Impide nuevas entradas antes de consultar a los plugins. |
+| `l4d2_hibernation_preserve_sourcetv` | `0` | Mantiene la limpieza habitual del motor. | Conserva el cliente maestro HLTV de SourceTV al hibernar. |
+
+Activar `l4d2_hibernation_block` mientras el servidor duerme no lo despierta.
+La disponibilidad de `l4d2_hibernation_preserve_sourcetv` depende de la
+compatibilidad del motor. Consulta [Protección de SourceTV](#protección-de-sourcetv).
+
+## Forwards
+
+| Forward | Comportamiento |
 | --- | --- |
-| `l4d2_hibernation_block` | `1` impide nuevas entradas. `0` deja la decisión al motor y al forward. |
-| `l4d2_hibernation_preserve_sourcetv` | `1` protege al cliente maestro HLTV durante la limpieza de bots al hibernar. Predeterminado `0`. |
 | `L4D2_OnHibernationEnter_Pre()` | Se emite antes de la transición. `Plugin_Handled` o `Plugin_Stop` la aplazan. |
 | `L4D2_OnHibernationEnter_Post()` | Se emite al volver del motor con el servidor en hibernación. La limpieza del motor ya se ejecutó. |
 | `L4D2_OnHibernationExit_Post()` | Se emite tras un despertar efectivo. Un jugador que se está conectando puede seguir en el proceso de carga. |
-| `L4D2_Hibernation_IsHibernating()` | Consulta el estado actual del objeto servidor. También sirve en carga tardía. |
-| `L4D2_Hibernation_IsBlocked()` | Indica si hay un bloqueo manual, un plazo activo o una pausa breve por un veto reciente. |
-| `L4D2_Hibernation_Enter()` | Pide al motor que evalúe la entrada y devuelve si quedó dormido. |
-| `L4D2_Hibernation_Exit(int seconds = 0)` | Despierta y devuelve si quedó activo. Puede fijar un plazo mínimo despierto en segundos. |
+| `L4D2_OnHibernationPulse()` | Se emite como máximo una vez por segundo mientras el servidor duerme. |
 
-El bloqueo manual evita consultar a los plugins para un intento de entrada.
 Tras un veto, la extensión espera al menos 250 ms de tiempo monotónico antes
-de volver a consultar, si el motor hace otro intento. La cvar afecta a futuras
-entradas. Configurarla mientras el servidor duerme no fuerza un despertar.
+de volver a consultar a los plugins si el motor hace otro intento.
 
 Usa el forward previo para consultar estado que el plugin ya mantiene, como
 un cierre de demo en proceso. El callback debe devolver el control de inmediato.
@@ -32,9 +41,18 @@ Si el motor vuelve a cambiar de estado dentro de la misma llamada, el forward
 posterior refleja el estado final. Si vuelve al estado inicial antes de
 terminar la llamada, no se emite un aviso posterior.
 
+## Nativas
+
+| Nativa | Comportamiento |
+| --- | --- |
+| `L4D2_Hibernation_IsHibernating()` | Consulta el estado actual del objeto servidor. También sirve en carga tardía. |
+| `L4D2_Hibernation_IsBlocked()` | Indica si hay un bloqueo manual, un plazo activo o una pausa breve por un veto reciente. |
+| `L4D2_Hibernation_Enter()` | Pide al motor que evalúe la entrada y devuelve si quedó dormido. |
+| `L4D2_Hibernation_Exit(int seconds = 0)` | Despierta y devuelve si quedó activo. Puede fijar un plazo mínimo despierto en segundos. |
+
 ## Control desde SourcePawn (0.3.0)
 
-Llama a las nativas con el mapa activo. Se rechazan con `false` las llamadas
+Llama a `Enter()` y `Exit()` con el mapa activo. Se rechazan con `false` las llamadas
 sin mapa o dentro de los forwards de transición previa y posterior. Sí se
 puede despertar desde `L4D2_OnHibernationPulse()`. Si se admiten versiones
 anteriores, comprueba la disponibilidad de las nuevas nativas antes de usarlas.
