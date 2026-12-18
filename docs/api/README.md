@@ -113,13 +113,46 @@ consola y sigue protegiendo el bot en el motor.
 
 ## Enlaces con el motor
 
-La configuración `l4d2_hibernation.games.txt` resuelve en `engine_srv.so` el
-número de build, el objeto del servidor, la consulta de estado y la función de
-transición. Un build distinto de 10097 o un selector sin resolver hace fallar
-la carga con el diagnóstico en consola. La prueba nativa local cubre la
-política con un motor simulado.
+En Linux x86, [el gamedata](../../addons/sourcemod/gamedata/l4d2_hibernation.games.txt)
+selecciona las direcciones en `engine_srv.so`. La extensión compara cada una
+con el símbolo esperado en el módulo cargado antes de usarla. Si falta una clave,
+el selector no resuelve o apunta a otro símbolo, la consola identifica la clave
+y el motivo con el prefijo `[L4D2-HIB]`.
+
+| Clave de Signatures | Uso |
+| --- | --- |
+| `GameServer` | Obtener el objeto global `sv`. |
+| `CGameServer::IsHibernating` | Consultar el estado. |
+| `CGameServer::UpdateHibernationState` | Solicitar la evaluación de entrada. |
+| `CBaseServer::GetReservationCookie` | Respetar una reserva activa. |
+| `CGameServer::SetHibernating` | Interceptar cambios de estado. |
+| `CDedicatedServerAPI::RunFrame` | Emitir pulsos durante el reposo. |
+| `build_number` | Informar del número de build del motor, opcional. |
+| `CBaseClient::IsHLTV` | Identificar al cliente de SourceTV, opcional. |
+
+Las seis primeras claves son obligatorias. Los dos hooks principales se preparan
+desactivados. Si falla su preparación o activación se revierte la carga. La
+protección opcional de SourceTV comprueba además el offset
+`CGameServer::HibernationBotDisconnect` y las instrucciones de desconexión.
+Si falla, el resto de la extensión sigue disponible.
+
+Si falta `build_number`, su dirección no coincide con el símbolo esperado o el
+valor es cero o negativo, la consola avisa y la carga sigue sin ese dato.
+La extensión solo llama a la función tras verificar su identidad. Un número
+positivo distinto de 10097 también genera un aviso informativo.
+Un nombre de símbolo puede mantenerse aunque cambie el comportamiento del motor.
+Comprueba `sm exts list`, el veto, el despertar y el retorno al reposo antes de
+usar una build nueva. `make test-native` usa dobles para simular versiones y
+fallos de resolución.
 
 ## Validación en SRCDS
+
+En SRCDS Linux x86, la versión 0.4.1 cargó con la clave `build_number`
+ausente, con un selector sin resolver y con un selector que apuntaba a otro
+símbolo. Sin la clave, la sonda completó el ciclo de despertar, mantenerse
+activo durante al menos 15 segundos y volver a hibernar. Al retirar la clave
+obligatoria `CGameServer::IsHibernating`, la carga falló con el nombre de la
+clave. Al restaurar el gamedata original, la extensión volvió a cargar.
 
 En Linux x86 con el motor 10097 se comprobó la carga y recarga de la ConVar,
 el bloqueo manual antes del forward, el veto de un plugin y una transición
@@ -161,4 +194,4 @@ la simulación. Los consumidores deben evitar trabajo bloqueante y limitar
 su propia cadencia de red.
 
 El gamedata y el binario se instalan juntos. La firma Linux se resuelve por
-símbolo para el build soportado, sin direcciones fijas.
+símbolo, sin direcciones fijas.

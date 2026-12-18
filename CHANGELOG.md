@@ -13,6 +13,10 @@
 - Paquete Linux x86 con carga automática en SourceMod en los canales Latest y Develop.
 - Protección opcional del cliente maestro de SourceTV durante la hibernación, controlada por `l4d2_hibernation_preserve_sourcetv`.
 
+### Cambiado
+
+- La extensión verifica los símbolos y hooks necesarios antes de cargar. El número de build es opcional y solo se usa para diagnóstico.
+
 ### Corregido
 
 - La ConVar de bloqueo se registra en cada carga y vuelve a su valor predeterminado al recargar la extensión.

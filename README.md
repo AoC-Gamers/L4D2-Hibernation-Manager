@@ -4,9 +4,11 @@ Extensión de SourceMod que permite aplazar la entrada en hibernación de un
 servidor dedicado de Left 4 Dead 2 y avisa a los plugins antes y después del
 cambio de estado.
 
-El prototipo apunta a **Linux x86, motor 10097, SourceMod 1.12 y Metamod:Source
-1.12**. El paquete local y la API se comprueban de forma independiente de la
-prueba de carga y transiciones en SRCDS.
+Requiere **Linux x86, SourceMod 1.12 y Metamod:Source 1.12**. La build 10097
+es la referencia de prueba. Desde 0.4.1, `build_number` es opcional y solo se
+usa para diagnóstico. La carga depende de las
+[comprobaciones del motor](docs/api/README.md#enlaces-con-el-motor).
+Tras actualizar L4D2, comprueba la carga y las transiciones en un servidor de pruebas.
 
 ## Compilación
 
@@ -46,6 +48,5 @@ y despertar con `L4D2_Hibernation_Exit(seconds)`. Actualiza juntos el binario, e
 gamedata y el include.
 
 El motor conserva la decisión de cuándo intentar dormir y cómo despertar.
-El prototipo reconoce el build del motor y resuelve sus símbolos antes de
-habilitar el hook. `sv_hibernate_when_empty` y `sb_all_bot_game` siguen
+`sv_hibernate_when_empty` y `sb_all_bot_game` siguen
 formando parte de la política del juego.

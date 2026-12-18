@@ -52,7 +52,7 @@ $(TARGET): $(OBJECTS)
 	  "$(HL2)/lib/linux/tier1_i486.a" -L"$(HL2)/lib/linux" \
 	  -ltier0_srv -lvstdlib_srv -pthread -ldl $(LDFLAGS) -o "$@"
 
-$(BUILD_DIR)/extension.o: extension/extension.cpp extension/transition.h extension/smsdk_config.h
+$(BUILD_DIR)/extension.o: extension/extension.cpp extension/compatibility.h extension/transition.h extension/smsdk_config.h
 	@mkdir -p "$(@D)"
 	$(CXX) $(PLATFORM_FLAGS) $(SDK_DEFINES) $(SDK_INCLUDES) $(SAFETY_INCLUDES) \
 	  -std=c++17 -O2 -Wall -Wextra -Werror -Wno-unused-parameter $(CXXFLAGS) -MMD -MP -c "$<" -o "$@"
@@ -92,6 +92,8 @@ test-native:
 	@mkdir -p .build/tests
 	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iextension tests/native/transition.cpp -o .build/tests/transition
 	.build/tests/transition
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -Iextension tests/native/compatibility.cpp -o .build/tests/compatibility
+	.build/tests/compatibility
 
 test-api:
 	@mkdir -p .build/tests

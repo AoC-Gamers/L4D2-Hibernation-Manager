@@ -9,15 +9,14 @@
 #include <dlfcn.h>
 #include <utility>
 
+#include "compatibility.h"
 #include "transition.h"
 
 namespace {
 
-constexpr char GameData[] = "l4d2_hibernation.games";
+using hibernation::GameData;
 constexpr char Library[] = "l4d2_hibernation";
-constexpr int SupportedBuild = 10097;
 
-using BuildNumber = int (*)();
 using ReadHibernation = bool (*)(const void*);
 using SetHibernation = void (*)(void*, bool);
 using CheckSourceTV = bool (*)(const void*);
@@ -57,16 +56,20 @@ bool OnHostFrame(void* host)
     return running;
 }
 
-void* ResolveEngineSymbol(IGameConfig* config, const char* key, char* error, size_t maxlen)
+bool MatchesEngineSymbol(void* address, const char* symbol)
 {
-    void* address = nullptr;
-    const bool found = config->GetMemSig(key, &address);
-    if (!found || !address) {
-        std::snprintf(error, maxlen, "%s.txt Signatures \"%s\" [linux, engine]: %s", GameData,
-                      key, found ? "selector did not resolve" : "selector missing");
-        return nullptr;
-    }
-    return address;
+    Dl_info module{};
+    if (!dladdr(address, &module) || !module.dli_fname)
+        return false;
+    const char* slash = std::strrchr(module.dli_fname, '/');
+    if (std::strcmp(slash ? slash + 1 : module.dli_fname, "engine_srv.so") != 0)
+        return false;
+    void* engine = dlopen(module.dli_fname, RTLD_NOW | RTLD_NOLOAD);
+    if (!engine)
+        return false;
+    const bool matches = memutils->ResolveSymbol(engine, symbol) == address;
+    dlclose(engine);
+    return matches;
 }
 
 void OnHibernationBotDisconnect(safetyhook::Context& context)
@@ -212,7 +215,8 @@ private:
     {
         char error[256]{};
         auto isHLTV = reinterpret_cast<CheckSourceTV>(
-            ResolveEngineSymbol(config, "CBaseClient::IsHLTV", error, sizeof(error)));
+            hibernation::Resolve(config, MatchesEngineSymbol, "CBaseClient::IsHLTV",
+                                 "_ZNK11CBaseClient6IsHLTVEv", error, sizeof(error)));
         if (!isHLTV) {
             META_CONPRINTF("[L4D2-HIB] SourceTV protection unavailable: %s\n", error);
             return;
@@ -337,33 +341,26 @@ private:
             return false;
         }
 
-        auto buildNumber = reinterpret_cast<BuildNumber>(ResolveEngineSymbol(config, "build_number", error, maxlen));
-        void* target = nullptr;
-        if (buildNumber) {
-            const int build = buildNumber();
-            if (build != SupportedBuild) {
-                std::snprintf(error, maxlen, "Engine build %d is unsupported; expected %d", build, SupportedBuild);
-            } else {
-                gameServer = ResolveEngineSymbol(config, "GameServer", error, maxlen);
-                if (gameServer)
-                    readHibernation = reinterpret_cast<ReadHibernation>(
-                        ResolveEngineSymbol(config, "CGameServer::IsHibernating", error, maxlen));
-                if (readHibernation)
-                    updateHibernation = reinterpret_cast<UpdateHibernation>(
-                        ResolveEngineSymbol(config, "CGameServer::UpdateHibernationState", error, maxlen));
-                if (updateHibernation)
-                    reservationCookie = reinterpret_cast<ReservationCookie>(
-                        ResolveEngineSymbol(config, "CBaseServer::GetReservationCookie", error, maxlen));
-                if (reservationCookie)
-                    target = ResolveEngineSymbol(config, "CGameServer::SetHibernating", error, maxlen);
-            }
-        }
-        void* frame = target ? ResolveEngineSymbol(config, "CDedicatedServerAPI::RunFrame", error, maxlen) : nullptr;
-        if (frame)
-            PrepareSourceTVProtection(config, target);
-        gameconfs->CloseGameConfigFile(config);
-        if (!frame)
+        hibernation::EngineBindings bindings;
+        if (!bindings.Load(config, MatchesEngineSymbol, error, maxlen)) {
+            gameconfs->CloseGameConfigFile(config);
             return false;
+        }
+        char warning[256]{};
+        const int build = hibernation::ReadBuildNumber(config, MatchesEngineSymbol, warning, sizeof(warning));
+        if (!build) {
+            META_CONPRINTF("[L4D2-HIB] Warning: %s. Continuing without engine build information.\n", warning);
+        } else if (build != hibernation::ReferenceBuild) {
+            META_CONPRINTF("[L4D2-HIB] Warning: unverified engine build %d (reference %d). "
+                           "Required symbols matched. Check hibernation transitions.\n",
+                           build, hibernation::ReferenceBuild);
+        }
+        gameServer = bindings.server;
+        readHibernation = reinterpret_cast<ReadHibernation>(bindings.read);
+        updateHibernation = reinterpret_cast<UpdateHibernation>(bindings.update);
+        reservationCookie = reinterpret_cast<ReservationCookie>(bindings.cookie);
+        PrepareSourceTVProtection(config, bindings.set);
+        gameconfs->CloseGameConfigFile(config);
 
         beforeEnter = forwards->CreateForward("L4D2_OnHibernationEnter_Pre", ET_Event, 0, nullptr);
         afterEnter = forwards->CreateForward("L4D2_OnHibernationEnter_Post", ET_Ignore, 0, nullptr);
@@ -374,14 +371,14 @@ private:
             return false;
         }
 
-        auto hook = safetyhook::InlineHook::create(target, reinterpret_cast<void*>(&OnSetHibernating),
+        auto hook = safetyhook::InlineHook::create(bindings.set, reinterpret_cast<void*>(&OnSetHibernating),
                                                    safetyhook::InlineHook::StartDisabled);
         if (!hook) {
             std::snprintf(error, maxlen, "Could not prepare CGameServer::SetHibernating hook (%d)",
                           static_cast<int>(hook.error().type));
             return false;
         }
-        auto hostHook = safetyhook::InlineHook::create(frame, reinterpret_cast<void*>(&OnHostFrame),
+        auto hostHook = safetyhook::InlineHook::create(bindings.frame, reinterpret_cast<void*>(&OnHostFrame),
                                                        safetyhook::InlineHook::StartDisabled);
         if (!hostHook) {
             std::snprintf(error, maxlen, "Could not prepare dedicated host frame hook");
