@@ -25,13 +25,20 @@ def install(destination):
     archive_path = destination / Path(LOCK["url"]).name
     with TemporaryDirectory(dir=destination) as temporary:
         stage = Path(temporary)
-        if not verified(archive_path):
-            candidate = stage / archive_path.name
+        import smx_cache
+
+        def fetch(candidate):
             request = Request(LOCK["url"], headers={"User-Agent": "L4D2-Hibernation-Manager-build"})
             with urlopen(request, timeout=60) as response, candidate.open("wb") as output:
                 shutil.copyfileobj(response, output)
             if not verified(candidate):
                 raise SystemExit("El paquete de SourcePawn no coincide con el SHA-256 fijado.")
+
+        if smx_cache.enabled():
+            archive_path = smx_cache.resolve(archive_path, LOCK["sha256"], fetch)
+        elif not verified(archive_path):
+            candidate = stage / archive_path.name
+            fetch(candidate)
             candidate.replace(archive_path)
 
         with tarfile.open(archive_path, "r:gz") as archive:

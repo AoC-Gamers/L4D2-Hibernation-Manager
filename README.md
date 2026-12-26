@@ -50,3 +50,13 @@ gamedata y el include.
 El motor conserva la decisión de cuándo intentar dormir y cómo despertar.
 `sv_hibernate_when_empty` y `sb_all_bot_game` siguen
 formando parte de la política del juego.
+
+## Caché local de SourceMod en Linux
+
+`make deps-smx` comparte los paquetes por SHA-256 en
+`${XDG_CACHE_HOME:-$HOME/.cache}/sourcemod`.
+El paquete se verifica contra el SHA-256 fijado por el proyecto.
+
+Para cambiar de ubicación, define `SMX_CACHE_DIR` con una ruta absoluta
+externa al proyecto. Usa `make deps-smx SMX_CACHE_DIR=off` para seguir
+el flujo anterior. La caché local no participa en CI.

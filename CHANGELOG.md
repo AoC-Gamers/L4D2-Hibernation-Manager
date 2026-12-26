@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Desarrollo
+
+- En Linux local, `make deps-smx` reutiliza paquetes de SourceMod de la caché compartida tras verificar el SHA-256 fijado por el proyecto. La opción `SMX_CACHE_DIR=off` permite omitir la caché.
+
 ### Añadido
 
 - Nativas `L4D2_Hibernation_Enter()` y `L4D2_Hibernation_Exit(seconds)` con plazo mínimo despierto y consulta en `IsBlocked()`.
